@@ -4,6 +4,7 @@ from datetime import date, timedelta
 import hashlib
 import hmac
 import secrets
+from math import isfinite
 
 from models import HotelError, Reservation, Guest
 from models import StandardRoom, DeluxeRoom, Suite
@@ -16,7 +17,8 @@ class RoomFactory:
 
     @staticmethod
     def create(number, room_type, rate=None):
-        room_class = RoomFactory.room_types.get(room_type.lower())
+        room_type = (room_type or "").strip().lower()
+        room_class = RoomFactory.room_types.get(room_type)
         if room_class is None:
             allowed = ", ".join(c.room_type for c in RoomFactory.room_types.values())
             raise HotelError(f"Unknown room type '{room_type}'. Use one of: {allowed}")
@@ -68,11 +70,18 @@ class RoomService:
         self.rooms = {}
 
     def add_room(self, number, room_type, rate=None):
-        number = str(number)
+        number = str(number or "").strip()
+        if not number:
+            raise HotelError("Enter a room number")
         if number in self.rooms:
             raise HotelError(f"Room {number} already exists")
-        if rate is not None and rate <= 0:
-            raise HotelError("The rate must be more than 0")
+        if rate is not None:
+            try:
+                rate = float(rate)
+            except (TypeError, ValueError):
+                raise HotelError("The room rate must be a valid number")
+            if not isfinite(rate) or rate <= 0:
+                raise HotelError("The rate must be a positive number")
         self.rooms[number] = RoomFactory.create(number, room_type, rate)
         return self.rooms[number]
 
@@ -86,6 +95,12 @@ class RoomService:
         return sorted(self.rooms.values(), key=lambda r: r.number)
 
     def available_rooms(self, start, end):
+        if not isinstance(start, date) or not isinstance(end, date):
+            raise HotelError("Search dates must be valid dates")
+        if start < date.today():
+            raise HotelError("Check-in date cannot be in the past")
+        if end <= start:
+            raise HotelError("Check-out must be after check-in")
         return [room for room in self.list_rooms() if room.is_free(start, end)]
 
 
