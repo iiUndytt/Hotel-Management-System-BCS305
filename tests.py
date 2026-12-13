@@ -179,6 +179,21 @@ class HotelTests(unittest.TestCase):
         with self.assertRaises(HotelError):
             self.hotel.reserve(guest.id, "101", date.today() - timedelta(days=1), days(1))
 
+    def test_room_number_is_required(self):
+        with self.assertRaises(HotelError):
+            self.rooms.add_room("   ", "Standard")
+
+    def test_room_rate_must_be_a_positive_finite_number(self):
+        for rate in (0, -10, float("inf")):
+            with self.assertRaises(HotelError):
+                self.rooms.add_room(f"R{rate}", "Standard", rate)
+
+    def test_available_room_search_rejects_past_or_invalid_dates(self):
+        with self.assertRaises(HotelError):
+            self.rooms.available_rooms(date.today() - timedelta(days=1), days(1))
+        with self.assertRaises(HotelError):
+            self.rooms.available_rooms(days(2), days(1))
+
 
 if __name__ == "__main__":
     unittest.main()
