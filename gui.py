@@ -392,10 +392,16 @@ class HotelApp(tk.Tk):
         self.make_table(panel, ("Guest ID", "Name", "Email", "Account type"), rows, height=14)
 
     def new_guest(self):
+        def save(values):
+            email = values["Email address"].strip()
+            if not email or "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+                raise HotelError("Enter a valid email address so staff can confirm guest identity.")
+            return self.hotel.add_guest(values["Guest name"], email)
+
         self.form_dialog("Register a guest", [
             ("Guest name", "entry", None, "", False),
             ("Email address", "entry", None, "", False),
-        ], lambda values: self.hotel.add_guest(values["Guest name"], values["Email address"]))
+        ], save)
 
     # ---------- reservations: front desk workflow ----------
 
