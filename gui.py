@@ -574,12 +574,12 @@ class HotelApp(tk.Tk):
         password = self.guest_password_entry.get()
         try:
             existing = self.hotel.find_guest_by_email(email)
-            if existing:
+            if existing and existing.password_hash:
                 guest = self.hotel.authenticate_guest(email, password)
                 message = f"Signed in as {guest.name}."
             else:
                 guest = self.hotel.register_guest(name, email, password)
-                message = f"Guest account created for {guest.name}."
+                message = f"Guest account activated for {guest.name}."
         except HotelError as error:
             self.inform(str(error), error=True)
             return
