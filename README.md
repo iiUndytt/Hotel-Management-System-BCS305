@@ -64,9 +64,9 @@ python gui.py
 
 The desktop app has a different horizontal-navigation layout and a warm boutique-hotel theme. Guests can register/sign in, search rooms for dates, make reservations and manage their own stays. Front desk staff manage rooms, guest records and reservations. Managers can select the pricing strategy for new reservations.
 
-The Guest Portal stores passwords as salted PBKDF2 hashes. Guest identity is checked by account sign-in for self-service actions and by matching the guest email for front-desk check-in/check-out.
+The Guest Portal stores passwords as salted PBKDF2 hashes. A guest already entered by the front desk can activate portal access by matching the existing email and full name, then creating a password. Self-service actions are limited to the signed-in guest's own reservations; front-desk check-in/check-out requires matching the guest email.
 
-The prototype stores data in memory, so rooms, guest accounts and reservations reset when the program closes. It does not include a persistent database or production-grade staff login.
+This identity flow is suitable for a classroom prototype, not production authentication: it does not verify email ownership or provide password recovery. The prototype stores data in memory, so rooms, guest accounts and reservations reset when the program closes. It does not include a persistent database or production-grade staff login.
 
 The console menu is also available:
 
