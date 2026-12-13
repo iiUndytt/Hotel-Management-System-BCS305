@@ -90,12 +90,16 @@ def view_reservations():
 
 
 def check_in():
-    res = reservation_service.check_in(ask("Reservation id"))
+    reservation_id = ask("Reservation id")
+    reservation_service.confirm_guest_identity(reservation_id, ask("Guest email"))
+    res = reservation_service.check_in(reservation_id)
     print(f"{res.guest.name} is checked in to room {res.room.number}.")
 
 
 def check_out():
-    res = reservation_service.check_out(ask("Reservation id"))
+    reservation_id = ask("Reservation id")
+    reservation_service.confirm_guest_identity(reservation_id, ask("Guest email"))
+    res = reservation_service.check_out(reservation_id)
     print(f"{res.guest.name} is checked out. Total to pay: {res.total_price():.0f}.")
 
 
