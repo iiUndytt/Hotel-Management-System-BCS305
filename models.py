@@ -44,10 +44,13 @@ class Suite(Room):
 
 
 class Guest:
-    def __init__(self, guest_id, name, email):
+    def __init__(self, guest_id, name, email, password_salt=None, password_hash=None):
         self.id = guest_id
         self.name = name
         self.email = email
+        # The guest's password is stored as a salted hash, never as plain text.
+        self.password_salt = password_salt
+        self.password_hash = password_hash
 
 
 class Reservation:
