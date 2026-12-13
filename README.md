@@ -40,13 +40,35 @@ Used in making an estimation of the reservation prices. You can set flat, weeken
 
 Communicated to inform other components of the system of certain reservation related events, such as guest checkout/cancelling a reservation.
 
+## Code Structure
+
+The prototype uses a simple layered structure:
+
+- `gui.py` – Tkinter presentation layer with separate Guest, Front Desk and Manager workspaces.
+- `main.py` – Optional console interface and scripted demonstration.
+- `services.py` – Room, guest, reservation, identity-check and pricing rules.
+- `models.py` – Room types, Guest and Reservation domain objects.
+- `tests.py` – Automated tests for availability, pricing, booking, guest access and stay workflows.
+
+The GUI and console both use the same services, so reservation rules are not duplicated.
+
 ## How to Run
 
-Ensure the package Python is installed (version 3.8 or later).
+Ensure Python 3.8 or later is installed.
 
-From the project folder, execute the commands below:
+Start the desktop application:
 
-Press 1 at anytime to begin the interactive menu.
+```bash
+python gui.py
+```
+
+The desktop app has a different horizontal-navigation layout and a warm boutique-hotel theme. Guests can register/sign in, search rooms for dates, make reservations and manage their own stays. Front desk staff manage rooms, guest records and reservations. Managers can select the pricing strategy for new reservations.
+
+The Guest Portal stores passwords as salted PBKDF2 hashes. Guest identity is checked by account sign-in for self-service actions and by matching the guest email for front-desk check-in/check-out.
+
+The prototype stores data in memory, so rooms, guest accounts and reservations reset when the program closes. It does not include a persistent database or production-grade staff login.
+
+The console menu is also available:
 
 ```bash
 python main.py
