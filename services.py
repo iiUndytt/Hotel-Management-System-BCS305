@@ -1,6 +1,9 @@
 # services.py - the actual hotel logic
 
-from datetime import timedelta
+from datetime import date, timedelta
+import hashlib
+import hmac
+import secrets
 
 from models import HotelError, Reservation, Guest
 from models import StandardRoom, DeluxeRoom, Suite
@@ -98,12 +101,57 @@ class ReservationService:
 
     # ---- guests ----
 
+    def find_guest_by_email(self, email):
+        email = (email or "").strip().casefold()
+        if not email:
+            return None
+        return next(
+            (guest for guest in self.guests.values()
+             if (guest.email or "").strip().casefold() == email),
+            None
+        )
+
     def add_guest(self, name, email=""):
-        if not name.strip():
+        if not name or not name.strip():
             raise HotelError("A guest needs a name")
+        email = (email or "").strip()
+        if email and self.find_guest_by_email(email):
+            raise HotelError("A guest with this email already exists")
         guest_id = f"G{len(self.guests) + 1:03d}"
         self.guests[guest_id] = Guest(guest_id, name.strip(), email)
         return self.guests[guest_id]
+
+    def register_guest(self, name, email, password):
+        """Create a guest account using a salted PBKDF2 password hash."""
+        email = (email or "").strip().casefold()
+        if not name or not name.strip():
+            raise HotelError("Enter your full name")
+        if not email or "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+            raise HotelError("Enter a valid email address")
+        if not password or len(password) < 8:
+            raise HotelError("Password must contain at least 8 characters")
+        if self.find_guest_by_email(email):
+            raise HotelError("A guest with this email already exists")
+
+        guest = self.add_guest(name, email)
+        salt = secrets.token_bytes(16)
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 200_000)
+        guest.password_salt = salt.hex()
+        guest.password_hash = digest.hex()
+        return guest
+
+    def authenticate_guest(self, email, password):
+        """Return a guest only when both the email and password match."""
+        guest = self.find_guest_by_email(email)
+        if guest is None or not guest.password_salt or not guest.password_hash:
+            raise HotelError("Email or password is incorrect")
+
+        salt = bytes.fromhex(guest.password_salt)
+        digest = hashlib.pbkdf2_hmac("sha256", (password or "").encode("utf-8"),
+                                     salt, 200_000).hex()
+        if not hmac.compare_digest(digest, guest.password_hash):
+            raise HotelError("Email or password is incorrect")
+        return guest
 
     def get_guest(self, guest_id):
         guest = self.guests.get(guest_id.upper())
@@ -117,6 +165,10 @@ class ReservationService:
         guest = self.get_guest(guest_id)
         room = self.room_service.get_room(room_number)
 
+        if not isinstance(check_in, date) or not isinstance(check_out, date):
+            raise HotelError("Check-in and check-out must be valid dates")
+        if check_in < date.today():
+            raise HotelError("Check-in date cannot be in the past")
         if check_out <= check_in:
             raise HotelError("Check-out must be after check-in")
         if not room.is_free(check_in, check_out):
@@ -163,6 +215,37 @@ class ReservationService:
         reservation.status = "Cancelled"
         self.tell_listeners("cancelled", reservation)
         return reservation
+
+    # ---- guest self-service and identity confirmation ----
+
+    def confirm_guest_identity(self, reservation_id, email):
+        """Confirm that the supplied email belongs to the reservation's guest."""
+        reservation = self.get_reservation(reservation_id)
+        supplied = (email or "").strip().casefold()
+        actual = (reservation.guest.email or "").strip().casefold()
+        if not supplied or not actual or not hmac.compare_digest(supplied, actual):
+            raise HotelError("Guest identity could not be confirmed")
+        return reservation
+
+    def _guest_reservation(self, reservation_id, guest_id):
+        reservation = self.get_reservation(reservation_id)
+        if reservation.guest.id != guest_id:
+            raise HotelError("This reservation does not belong to the signed-in guest")
+        return reservation
+
+    def guest_check_in(self, reservation_id, guest_id, email):
+        reservation = self._guest_reservation(reservation_id, guest_id)
+        self.confirm_guest_identity(reservation.id, email)
+        return self.check_in(reservation.id)
+
+    def guest_check_out(self, reservation_id, guest_id, email):
+        reservation = self._guest_reservation(reservation_id, guest_id)
+        self.confirm_guest_identity(reservation.id, email)
+        return self.check_out(reservation.id)
+
+    def guest_cancel(self, reservation_id, guest_id):
+        reservation = self._guest_reservation(reservation_id, guest_id)
+        return self.cancel(reservation.id)
 
     # ---- Observer pattern ----
 
