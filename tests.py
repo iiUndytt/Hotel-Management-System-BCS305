@@ -110,5 +110,75 @@ class HotelTests(unittest.TestCase):
         self.assertEqual(res.status, "Booked")
 
 
+    # ---- guest self-service and identity ----
+    def test_guest_registration_stores_a_salted_password_hash(self):
+        guest = self.hotel.register_guest("New Guest", "new@example.com", "StaySafe88")
+        self.assertIsNotNone(guest.password_salt)
+        self.assertIsNotNone(guest.password_hash)
+        self.assertNotEqual(guest.password_hash, "StaySafe88")
+        self.assertEqual(len(guest.password_salt), 32)
+
+    def test_guest_can_sign_in_with_case_insensitive_email(self):
+        self.hotel.register_guest("New Guest", "new@example.com", "StaySafe88")
+        guest = self.hotel.authenticate_guest("NEW@EXAMPLE.COM", "StaySafe88")
+        self.assertEqual(guest.name, "New Guest")
+
+    def test_guest_cannot_sign_in_with_wrong_password(self):
+        self.hotel.register_guest("New Guest", "new@example.com", "StaySafe88")
+        with self.assertRaises(HotelError):
+            self.hotel.authenticate_guest("new@example.com", "WrongPass88")
+
+    def test_guest_email_must_be_unique(self):
+        self.hotel.register_guest("New Guest", "new@example.com", "StaySafe88")
+        with self.assertRaises(HotelError):
+            self.hotel.register_guest("Another Guest", "NEW@example.com", "Another88")
+
+    def test_guest_password_must_be_at_least_eight_characters(self):
+        with self.assertRaises(HotelError):
+            self.hotel.register_guest("New Guest", "new@example.com", "short")
+
+    def test_staff_must_confirm_guest_email_before_checkin(self):
+        guest = self.hotel.register_guest("New Guest", "new@example.com", "StaySafe88")
+        reservation = self.hotel.reserve(guest.id, "101", days(0), days(2))
+        with self.assertRaises(HotelError):
+            self.hotel.confirm_guest_identity(reservation.id, "wrong@example.com")
+        confirmed = self.hotel.confirm_guest_identity(reservation.id, "NEW@example.com")
+        self.assertEqual(confirmed.guest.id, guest.id)
+
+    def test_guest_can_reserve_checkin_and_checkout_own_room(self):
+        guest = self.hotel.register_guest("New Guest", "new@example.com", "StaySafe88")
+        reservation = self.hotel.reserve(guest.id, "101", days(0), days(2))
+        checked_in = self.hotel.guest_check_in(
+            reservation.id, guest.id, "new@example.com"
+        )
+        self.assertEqual(checked_in.status, "Checked in")
+        checked_out = self.hotel.guest_check_out(
+            reservation.id, guest.id, "new@example.com"
+        )
+        self.assertEqual(checked_out.status, "Checked out")
+        self.assertTrue(self.rooms.get_room("101").is_free(days(0), days(2)))
+
+    def test_guest_cannot_manage_another_guests_reservation(self):
+        guest_a = self.hotel.register_guest("Guest A", "a@example.com", "StaySafe88")
+        guest_b = self.hotel.register_guest("Guest B", "b@example.com", "StaySafe88")
+        reservation = self.hotel.reserve(guest_a.id, "101", days(0), days(2))
+        with self.assertRaises(HotelError):
+            self.hotel.guest_cancel(reservation.id, guest_b.id)
+        with self.assertRaises(HotelError):
+            self.hotel.guest_check_in(reservation.id, guest_b.id, "b@example.com")
+
+    def test_guest_can_cancel_own_reservation_and_release_room(self):
+        guest = self.hotel.register_guest("New Guest", "new@example.com", "StaySafe88")
+        reservation = self.hotel.reserve(guest.id, "101", days(0), days(2))
+        self.hotel.guest_cancel(reservation.id, guest.id)
+        self.assertEqual(reservation.status, "Cancelled")
+        self.assertTrue(self.rooms.get_room("101").is_free(days(0), days(2)))
+
+    def test_reservation_cannot_start_in_the_past(self):
+        guest = self.hotel.add_guest("Past Guest")
+        with self.assertRaises(HotelError):
+            self.hotel.reserve(guest.id, "101", date.today() - timedelta(days=1), days(1))
+
+
 if __name__ == "__main__":
     unittest.main()
