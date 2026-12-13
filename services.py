@@ -145,10 +145,18 @@ class ReservationService:
             raise HotelError("Enter a valid email address")
         if not password or len(password) < 8:
             raise HotelError("Password must contain at least 8 characters")
-        if self.find_guest_by_email(email):
-            raise HotelError("A guest with this email already exists")
+        existing = self.find_guest_by_email(email)
+        if existing and existing.password_hash:
+            raise HotelError("A guest account with this email already exists")
+        if existing:
+            # A reception-created profile can be activated by the same guest.
+            # This is a prototype claim flow, not proof of email ownership.
+            if existing.name.casefold() != name.strip().casefold():
+                raise HotelError("That email belongs to a different guest profile")
+            guest = existing
+        else:
+            guest = self.add_guest(name, email)
 
-        guest = self.add_guest(name, email)
         salt = secrets.token_bytes(16)
         digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 200_000)
         guest.password_salt = salt.hex()
