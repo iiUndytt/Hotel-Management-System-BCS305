@@ -133,6 +133,22 @@ class HotelTests(unittest.TestCase):
         with self.assertRaises(HotelError):
             self.hotel.register_guest("Another Guest", "NEW@example.com", "Another88")
 
+    def test_front_desk_guest_can_activate_matching_portal_account(self):
+        front_desk_guest = self.hotel.add_guest("Nora Guest", "nora@example.com")
+        portal_guest = self.hotel.register_guest(
+            "Nora Guest", "NORA@example.com", "StaySafe88"
+        )
+        self.assertEqual(front_desk_guest.id, portal_guest.id)
+        self.assertEqual(
+            self.hotel.authenticate_guest("nora@example.com", "StaySafe88").id,
+            front_desk_guest.id
+        )
+
+    def test_front_desk_guest_profile_cannot_be_claimed_with_another_name(self):
+        self.hotel.add_guest("Nora Guest", "nora@example.com")
+        with self.assertRaises(HotelError):
+            self.hotel.register_guest("Different Name", "nora@example.com", "StaySafe88")
+
     def test_guest_password_must_be_at_least_eight_characters(self):
         with self.assertRaises(HotelError):
             self.hotel.register_guest("New Guest", "new@example.com", "short")
